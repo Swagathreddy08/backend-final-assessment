@@ -30,7 +30,7 @@ the same DLT pipeline.
 
 `python -m unittest discover -s tests -v`
 
-Four fixture-based unit tests passed, covering normalization, pagination,
-repeated-cursor rejection and resume following a failed load. They do not establish
+Seven fixture-based unit tests passed, covering normalization, pagination,
+repeated-cursor rejection, authentication, rate limiting and resume following a failed load. They do not establish
 live HubSpot or PostgreSQL connectivity. Live verification, generated web API
 wiring, Docker launch checks and screenshot evidence remain outstanding.
