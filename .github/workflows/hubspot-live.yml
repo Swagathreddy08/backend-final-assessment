@@ -32,6 +32,8 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 180
       - name: Verify live HubSpot extraction and PostgreSQL
         run: python live_smoke.py
+      - name: Compare source fields and verify interrupted live load recovery
+        run: docker compose exec -T -e EXPECTED_DEALS="$EXPECTED_DEALS" api python live_recovery.py
       - name: Restart and verify persisted results
         run: |
           docker compose restart api
