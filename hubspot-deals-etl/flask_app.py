@@ -153,21 +153,29 @@ class Start(Resource):
             threading.Thread(target=worker, args=(scan_id,), daemon=True).start()
             return data, 202
 
-@api.route("/api/v1/scan/<uuid:scan_id>/status")
+@api.route("/api/v1/scan/<string:scan_id>/status")
 class Status(Resource):
     @api.doc(security="Bearer")
     def get(self, scan_id):
         authorized()
+        try:
+            scan_id = UUID(scan_id)
+        except ValueError:
+            abort(400, "scan_id must be a UUID")
         data = read_job(scan_id)
         if data["status"] == "running" and running != scan_id:
             data["status"] = "interrupted"
         return data
 
-@api.route("/api/v1/results/<uuid:scan_id>/result")
+@api.route("/api/v1/results/<string:scan_id>/result")
 class Results(Resource):
     @api.doc(security="Bearer", params={"limit": "1–1000", "offset": "Nonnegative offset"})
     def get(self, scan_id):
         authorized()
+        try:
+            scan_id = UUID(scan_id)
+        except ValueError:
+            abort(400, "scan_id must be a UUID")
         try:
             limit = int(request.args.get("limit", "100"))
             offset = int(request.args.get("offset", "0"))
