@@ -1,0 +1,7 @@
+.env
+.dlt
+.checkpoints
+.git
+__pycache__
+*.pyc
+test-results

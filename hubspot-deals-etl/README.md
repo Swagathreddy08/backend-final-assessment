@@ -1,36 +1,46 @@
-# HubSpot Deals ETL — assessment integration draft
+# HubSpot Deals ETL integration
 
-This is an original, isolated implementation of the HubSpot Deals extraction
-requirement. The root Django project remains unchanged. The assessment-provided
-generator uses Flask; generator-config.json records the requested template name,
-service and ports. This folder is the independently testable integration code,
-not a claim that the generated Flask service has been fully wired or deployed.
+A Dockerized, single-worker REST adapter for the HubSpot Deals DLT pipeline. The
+root Django project is unchanged. The assessment's official generator config is
+included; this original FastAPI adapter adds a Swagger interface for the tested
+extraction modules instead of claiming to be the generated Flask application.
 
-## Run locally
+## Docker setup
 
-1. Install Python 3.11+, PostgreSQL and the dependencies:
-   `python -m pip install -r requirements.txt`.
-2. In a HubSpot test account, create five fictional deals and a private app with
-   `crm.objects.deals.read`. Store its token only in your local environment as
-   `HUBSPOT_ACCESS_TOKEN`; never commit it or include it in screenshots.
-3. Set DLT PostgreSQL destination credentials via its environment variables:
-   `DESTINATION__POSTGRES__CREDENTIALS__HOST`, `PORT`, `DATABASE`,
-   `USERNAME`, `PASSWORD` (each with the same full prefix).
-4. Run `python run.py --tenant test-tenant --scan test-001`.
-   Repeating a scan ID resumes from the last successfully loaded page; a new
-   scan ID starts a fresh read.
-5. Query the destination table and verify the five test records.
+Copy .env.example to .env. Set a unique POSTGRES_PASSWORD and SERVICE_API_KEY.
+For live mode, set HUBSPOT_MODE=live, HUBSPOT_ACCESS_TOKEN to a read-only private
+app token from a dedicated HubSpot developer test account, and TENANT_ID to the
+test tenant. Never commit .env or expose tokens in screenshots.
 
-The cursor and record count are stored locally after a successful load; restarting
-a scan may replay its last page following a crash, but DLT merges by tenant and
-deal ID. Run only one worker per tenant/scan pair. Avoid concurrent jobs on
-the same DLT pipeline.
+Run:
+    docker compose up -d --build --wait
+    curl http://localhost:5200/health
+
+Open http://localhost:5200/docs/ and authorize with SERVICE_API_KEY (Bearer).
+Create a scan with POST /api/v1/scan/start and a fresh UUID in scan_id. Poll
+GET /api/v1/scan/{scan_id}/status and retrieve results using
+GET /api/v1/results/{scan_id}/result. Reissue the same UUID after failure or
+interruption to resume the durable checkpoint. Reissuing a completed scan is
+idempotent. Each scan has a separate PostgreSQL dataset and DLT pipeline;
+one process and one configured tenant only. This design deliberately does
+not claim production-scale multi-tenant authentication or cancellation.
+
+For a real assessment run, seed five fictional deals in the HubSpot test
+account, record the actual deal IDs, and compare each deal against the returned
+database rows. Use a new scan ID, and never use production CRM records.
 
 ## Verification
 
-`python -m unittest discover -s tests -v`
+The Docker smoke test is explicit synthetic fixture mode; it exercises two
+pages and real DLT PostgreSQL loads, then confirms five fixture IDs and amounts
+through the API. It is not evidence of live HubSpot access. The existing seven
+unit tests cover provider errors and checkpointing. CI also checks generation
+from the pinned official generator source. Use GitHub Actions for observed
+results; a configured test is not a passing test until the job completes.
 
-Seven fixture-based unit tests passed, covering normalization, pagination,
-repeated-cursor rejection, authentication, rate limiting and resume following a failed load. They do not establish
-live HubSpot or PostgreSQL connectivity. Live verification, generated web API
-wiring, Docker launch checks and screenshot evidence remain outstanding.
+For local fixture verification, set HUBSPOT_MODE=fixture (no HubSpot token),
+export the same SERVICE_API_KEY and PORT as .env, start Docker Compose, and
+run python smoke.py. Restart the api container and rerun smoke.py to check
+persistent job state. This does not demonstrate a real interrupted live load.
+
+Do not use fixture data as proof of live extraction.
