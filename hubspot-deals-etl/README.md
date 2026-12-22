@@ -1,11 +1,43 @@
 # HubSpot Deals ETL integration
 
-A Dockerized, single-worker REST adapter for the HubSpot Deals DLT pipeline. The
-root Django project is unchanged. The assessment's official generator config is
-included; this original FastAPI adapter adds a Swagger interface for the tested
-extraction modules instead of claiming to be the generated Flask application.
+Two verified HTTP adapters share the same HubSpot API, DLT and PostgreSQL extraction core.
+The root Django project is independent and unchanged. For the assessment's generator
+workflow, use the reproducible **generated Flask service** first. The earlier FastAPI
+adapter remains available for comparison.
 
-## Docker setup
+## Generate the assessment service
+
+From the repository root:
+
+```sh
+python hubspot-deals-etl/generate_service.py --output ../hubspot-deals-generated
+cd ../hubspot-deals-generated
+cp .env.example .env
+```
+
+Edit .env with unique development credentials. Set HUBSPOT_MODE=fixture for a local
+test (no HubSpot token), or live for the dedicated HubSpot test account. Then run:
+
+```sh
+docker compose up -d --build --wait
+curl http://localhost:5200/health
+```
+
+The script clones and runs the pinned official DLT generator using the supplied
+configuration (hubspot-deals-etl, hubspot_deals, ports 5200/5201/5202). It updates
+the generated documentation, services, app entry point and Docker definitions.
+The Flask-RESTX runtime exposes Swagger at /docs/ and a Swagger 2.0 schema
+at /openapi.json. The generated directory retains provenance information and
+template files for structure review; only the reviewed runtime files enter the
+Docker image. This is a customized generator output, not the unchanged upstream
+Flask application. The lab service is single tenant and single worker.
+
+The [generated fixture workflow](https://github.com/Swagathreddy08/backend-final-assessment/actions/runs/51057407259)
+passed. For the generated variant, see the [CI workflow](../.github/workflows/hubspot-generated.yml).
+Use PORT=5201 or PORT=5202 with separately named Compose projects for isolated
+staging or production-port demonstrations; these are not production deployments.
+
+## Existing FastAPI Docker setup
 
 Copy .env.example to .env. Set a unique POSTGRES_PASSWORD and SERVICE_API_KEY.
 For live mode, set HUBSPOT_MODE=live, HUBSPOT_ACCESS_TOKEN to a read-only private
