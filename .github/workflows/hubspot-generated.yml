@@ -1,0 +1,92 @@
+name: Generated HubSpot Flask verification
+on:
+  push:
+    paths:
+      - 'hubspot-deals-etl/**'
+      - '.github/workflows/hubspot-generated.yml'
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run read-only verification against the dedicated HubSpot lab
+        type: boolean
+        default: true
+      expected_deals:
+        description: Expected deal count in lab
+        type: string
+        default: '5'
+permissions:
+  contents: read
+jobs:
+  generated-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HUBSPOT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.live && 'live' || 'fixture' }}
+      EXPECTED_DEALS: ${{ inputs.expected_deals || '5' }}
+      POSTGRES_PASSWORD: ci-temporary-password
+      SERVICE_API_KEY: ci-temporary-key
+      PORT: 5200
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate upstream structure and apply reviewed Flask overlay
+        run: |
+          python hubspot-deals-etl/generate_service.py --output "$RUNNER_TEMP/generated-hubspot"
+          test -f "$RUNNER_TEMP/generated-hubspot/GENERATOR-PROVENANCE.json"
+      - name: Build generated Docker service
+        env:
+          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/generated-hubspot"
+          if [ "$HUBSPOT_MODE" = live ]; then test -n "$HUBSPOT_ACCESS_TOKEN"; else unset HUBSPOT_ACCESS_TOKEN; fi
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Verify generated service and Swagger
+        run: |
+          cd "$RUNNER_TEMP/generated-hubspot"
+          if [ "$HUBSPOT_MODE" = live ]; then
+            python live_smoke.py
+            docker compose exec -T -e EXPECTED_DEALS="$EXPECTED_DEALS" api python live_recovery.py
+          else
+            python smoke.py
+          fi
+          python - <<'PY'
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+          import json
+          base = "http://localhost:5200"
+          with urlopen(base + "/docs/") as response:
+              assert response.status == 200
+          with urlopen(base + "/openapi.json") as response:
+              assert json.load(response)["swagger"] == "2.0"
+          try:
+              urlopen(Request(base + "/api/v1/scan/start", data=b'{"scan_id":"e19814ea-e721-42e7-b76c-38fce03d586f"}', headers={"Content-Type":"application/json"}))
+          except HTTPError as error:
+              assert error.code == 401
+          else:
+              raise AssertionError("Unauthenticated scan accepted")
+          print("PASS: generated Flask Swagger and authentication.")
+          PY
+      - name: Restart generated API and verify persisted results
+        run: |
+          cd "$RUNNER_TEMP/generated-hubspot"
+          docker compose restart api
+          python - <<'PY'
+          import time
+          from urllib.request import urlopen
+          for _ in range(30):
+              try:
+                  with urlopen("http://localhost:5200/health", timeout=5) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(2)
+          else:
+              raise SystemExit("Generated API did not recover")
+          PY
+          if [ "$HUBSPOT_MODE" = live ]; then python live_smoke.py; else python smoke.py; fi
+      - name: Clean up temporary containers and volumes
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/generated-hubspot/compose.yaml" ]; then
+            cd "$RUNNER_TEMP/generated-hubspot"
+            docker compose down -v
+          fi
