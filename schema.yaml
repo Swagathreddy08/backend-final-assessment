@@ -1,0 +1,573 @@
+openapi: 3.0.3
+info:
+  title: RepoPulse Extraction API
+  version: 1.0.0
+  description: Extract GitHub issue records through tracked, cancellable jobs.
+paths:
+  /api/v1/health:
+    get:
+      operationId: health_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+  /api/v1/jobs/jobs:
+    get:
+      operationId: jobs_jobs_list
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: query
+        name: repository
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - failed
+          - in_progress
+          - pending
+      tags:
+      - jobs
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedJobList'
+          description: ''
+  /api/v1/jobs/statistics:
+    get:
+      operationId: jobs_statistics_retrieve
+      tags:
+      - jobs
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+          description: ''
+  /api/v1/scan/cancel/{job_id}:
+    post:
+      operationId: scan_cancel_create
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - scan
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/scan/remove/{job_id}:
+    delete:
+      operationId: scan_remove_destroy
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - scan
+      security:
+      - tokenAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/scan/result/{job_id}:
+    get:
+      operationId: scan_result_list
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - scan
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIssueList'
+          description: ''
+  /api/v1/scan/start:
+    post:
+      operationId: scan_start_create
+      tags:
+      - scan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Start'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Start'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Start'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/scan/status/{job_id}:
+    get:
+      operationId: scan_status_retrieve
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - scan
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - tokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    Issue:
+      type: object
+      properties:
+        external_id:
+          type: integer
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        state:
+          type: string
+          readOnly: true
+        author:
+          type: string
+          readOnly: true
+        labels:
+          readOnly: true
+        url:
+          type: string
+          format: uri
+          readOnly: true
+        source_updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - author
+      - external_id
+      - labels
+      - number
+      - source_updated_at
+      - state
+      - title
+      - url
+    IssueStateEnum:
+      enum:
+      - open
+      - closed
+      - all
+      type: string
+      description: |-
+        * `open` - Open
+        * `closed` - Closed
+        * `all` - All
+    Job:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+          readOnly: true
+        repository:
+          type: string
+          readOnly: true
+        issue_state:
+          allOf:
+          - $ref: '#/components/schemas/IssueStateEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        record_count:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        start_time:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        end_time:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - end_time
+      - error
+      - issue_state
+      - job_id
+      - record_count
+      - repository
+      - start_time
+      - status
+    PaginatedIssueList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+    PaginatedJobList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+    Start:
+      type: object
+      properties:
+        repository:
+          type: string
+          maxLength: 201
+          pattern: ^[A-Za-z0-9](?:[A-Za-z0-9-]{0,98})/[A-Za-z0-9_.-]{1,100}$
+        issue_state:
+          allOf:
+          - $ref: '#/components/schemas/IssueStateEnum'
+          default: all
+        api_token:
+          type: string
+          writeOnly: true
+          maxLength: 512
+          minLength: 20
+      required:
+      - api_token
+      - repository
+    Stats:
+      type: object
+      properties:
+        total_jobs:
+          type: integer
+        status_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        total_records:
+          type: integer
+        average_extraction_seconds:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - average_extraction_seconds
+      - status_counts
+      - total_jobs
+      - total_records
+    StatusEnum:
+      enum:
+      - pending
+      - in_progress
+      - completed
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `failed` - Failed
+        * `cancelled` - Cancelled
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"

@@ -1,0 +1,31 @@
+name: Django API checks
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: repopulse
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: repopulse
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U repopulse"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      POSTGRES_DB: repopulse
+      POSTGRES_USER: repopulse
+      POSTGRES_PASSWORD: test-password
+      POSTGRES_HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+      - run: python manage.py spectacular --file schema.yaml --validate
