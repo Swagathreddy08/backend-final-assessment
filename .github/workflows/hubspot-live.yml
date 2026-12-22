@@ -1,0 +1,54 @@
+name: HubSpot live extraction verification
+on:
+  workflow_dispatch:
+    inputs:
+      expected_deals:
+        description: Expected number of deals in the lab account
+        required: true
+        default: "5"
+        type: string
+permissions:
+  contents: read
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hubspot-deals-etl
+    env:
+      POSTGRES_PASSWORD: ci-temporary-password
+      SERVICE_API_KEY: ci-temporary-key
+      HUBSPOT_MODE: live
+      PORT: 5200
+      EXPECTED_DEALS: ${{ inputs.expected_deals }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and launch live services
+        env:
+          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
+        run: |
+          test -n "$HUBSPOT_ACCESS_TOKEN" || { echo "Configure the encrypted HUBSPOT_ACCESS_TOKEN secret first."; exit 1; }
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Verify live HubSpot extraction and PostgreSQL
+        run: python live_smoke.py
+      - name: Restart and verify persisted results
+        run: |
+          docker compose restart api
+          python - <<'PY'
+          import time
+          from urllib.request import urlopen
+          for _ in range(30):
+              try:
+                  with urlopen("http://localhost:5200/health", timeout=5) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(2)
+          else:
+              raise SystemExit("API did not recover")
+          PY
+          python live_smoke.py
+      - name: Shutdown and delete test data
+        if: always()
+        run: docker compose down -v
