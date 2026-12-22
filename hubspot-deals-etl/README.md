@@ -41,6 +41,6 @@ results; a configured test is not a passing test until the job completes.
 For local fixture verification, set HUBSPOT_MODE=fixture (no HubSpot token),
 export the same SERVICE_API_KEY and PORT as .env, start Docker Compose, and
 run python smoke.py. Restart the api container and rerun smoke.py to check
-persistent job state. This does not demonstrate a real interrupted live load.
+persistent job state. This fixture check does not demonstrate a real interrupted live load. The separate [enhanced live verification](test-results/enhanced-live-verification-2026-12-22.md) does: it reconciles source fields against PostgreSQL, abruptly exits the extraction process after a live page commits but before its checkpoint, and verifies replay without duplicates.
 
 Do not use fixture data as proof of live extraction.
